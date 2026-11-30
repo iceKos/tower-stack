@@ -30,6 +30,11 @@ const summaryScore = document.querySelector('#summary-score');
 const summaryTotal = document.querySelector('#summary-total');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const partyResults = document.querySelector('#party-results');
+const resultBack = document.querySelector('#result-back');
+const matchStats = document.querySelector('#match-stats');
+const resultYourScore = document.querySelector('#result-your-score');
+const resultBest = document.querySelector('#result-best');
+const resultRows = document.querySelector('#result-rows');
 
 let best = readBest();
 let round = 1;
@@ -96,6 +101,11 @@ function setPhase(next, buttonText, instructions = '') {
   if (action.textContent !== buttonText) action.textContent = buttonText;
   hint.textContent = instructions;
   action.setAttribute('aria-disabled', String(['dropping', 'drop-request', 'room', 'countdown', 'party-wait'].includes(next)));
+  const matchResults = next === 'party-results';
+  action.hidden = matchResults;
+  resultBack.hidden = !matchResults;
+  matchStats.hidden = !matchResults;
+  summary.classList.toggle('match-results', matchResults);
   gameSurface.classList.toggle('solo-playing', !partyRoom && ['moving', 'dropping'].includes(next));
 }
 
@@ -175,10 +185,6 @@ function pressAction() {
       round++;
     }
     startRound(now);
-    return;
-  }
-  if (phase === 'party-results') {
-    party.leave();
     return;
   }
   if (phase !== 'moving') return;
@@ -392,20 +398,40 @@ function updateParty(next, seat, recovery) {
     updateFloors(player.floors, player.total);
     if (!player.left) recordBest(player.total);
     summaryTitle.textContent = 'Match complete!';
-    summaryScore.textContent = `You scored ${player.total} ${player.total === 1 ? 'point' : 'points'}`;
-    summaryTotal.textContent = `Personal best ${best}`;
+    resultYourScore.textContent = player.total;
+    resultBest.textContent = best;
     const finished = next.players.filter(member => !member.left).sort((a, b) => b.total - a.total);
     const departed = next.players.filter(member => member.left).sort((a, b) => b.total - a.total);
     let rank = 1;
-    partyResults.replaceChildren(...[...finished, ...departed].map((member, index) => {
+    resultRows.replaceChildren(...[...finished, ...departed].map((member, index) => {
       if (index && member.total !== finished[index - 1]?.total) rank = index + 1;
-      const row = document.createElement('li');
-      row.textContent = `${member.left ? 'Left' : rank + '.'} ${member.name} · ${member.total} pts`;
+      const row = document.createElement('tr');
+      const isYou = member.seat === seat;
+      row.classList.toggle('is-you', isYou);
+      row.classList.toggle('is-first', !member.left && rank === 1);
+      const rankBadge = document.createElement('span');
+      rankBadge.className = 'rank-badge';
+      rankBadge.textContent = member.left ? '—' : rank;
+      row.insertCell().append(rankBadge);
+
+      const name = document.createElement('th');
+      name.scope = 'row';
+      name.textContent = member.name;
+      if (isYou || member.left) {
+        const status = document.createElement('span');
+        status.className = 'result-status';
+        status.textContent = member.left ? 'Left' : 'You';
+        name.append(' ', status);
+      }
+      row.append(name);
+
+      row.insertCell().textContent = member.total;
       return row;
     }));
     partyResults.hidden = false;
     summary.hidden = false;
-    setPhase('party-results', next.naka ? 'BACK TO LOBBY' : 'BACK TO SOLO');
+    resultBack.textContent = next.naka ? 'Back to lobby' : 'Back to solo';
+    setPhase('party-results', '');
     if (next.naka) nakaLaunch?.notify('ended');
     summary.focus({ preventScroll: true });
   }
@@ -649,7 +675,9 @@ function frame(now) {
 }
 
 action.addEventListener('click', pressAction);
+resultBack.addEventListener('click', () => party.leave());
 document.addEventListener('keydown', (event) => {
+  if (!resultBack.hidden) return;
   if (event.code !== 'Space' && event.key !== 'Enter') return;
   if (event.target !== action && event.target.closest?.('button, input, dialog')) return;
   if (document.querySelector('#party-dialog').open) return;

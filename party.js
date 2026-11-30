@@ -201,7 +201,7 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
     const inLobby = room?.phase === 'lobby';
     const inMatch = Boolean(room && !inLobby && room.phase !== 'cancelled');
     launcher.hidden = Boolean(nakaLaunch || session) || !available;
-    exit.hidden = !inMatch || (Boolean(nakaLaunch) && room?.phase === 'finished');
+    exit.hidden = !inMatch || room?.phase === 'finished';
     exit.textContent = nakaLaunch ? 'Back to lobby' : 'Leave room';
     rivals.hidden = !inMatch;
     document.querySelector('.game').classList.toggle('with-rivals', inMatch);
@@ -229,13 +229,14 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
   }
 
   function subscribe() {
+    if (!session || (nakaLaunch && room?.phase === 'finished')) return;
     clearTimeout(reconnectTimer);
     stream?.close();
     const active = session;
     const events = new EventSource('./events?' + new URLSearchParams({ code: active.code, token: active.token, format: 'delta' }));
     stream = events;
     function receive(next, recovery = null) {
-      if (session !== active) return;
+      if (session !== active || stream !== events) return;
       connected = true;
       connection.hidden = true;
       room = next;
@@ -264,6 +265,12 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
       if (room.phase === 'lobby' && !dialog.open) dialog.showModal();
       if (room.phase !== 'lobby' && dialog.open) dialog.close();
       onRoom(room, active.seat, recovery ? { ...recovery, queue: active.queue, draft: active.draft } : null);
+      if (nakaLaunch && room?.phase === 'finished') {
+        connected = false;
+        stream = null;
+        events.close();
+        return;
+      }
       void flushProgress();
     }
     events.addEventListener('resume', event => {
@@ -289,7 +296,7 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
       if (seat !== active.seat) renderRivals();
     });
     events.addEventListener('replaced', () => {
-      if (session !== active) return;
+      if (session !== active || stream !== events) return;
       reset(false);
       if (nakaLaunch) return showLaunchMessage('This match was opened in another tab.');
       renderResume();
@@ -297,7 +304,7 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
       if (!dialog.open) dialog.showModal();
     });
     events.addEventListener('expired', () => {
-      if (session !== active) return;
+      if (session !== active || stream !== events) return;
       reset();
       if (nakaLaunch) return showLaunchMessage('This match has expired. Return to the Naka Lite lobby.');
       renderResume();
@@ -346,16 +353,18 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
     if (nakaLaunch) {
       const active = session;
       const phase = room?.phase;
+      // Keep the result and its button available if the containing page has not navigated yet.
+      nakaLaunch.notify('leave');
+      if (phase === 'finished') return;
       departed = true;
       reset();
-      showLaunchMessage('Returning to the Naka Lite lobby…');
       if (active && phase !== 'cancelled' && phase !== 'finished') {
         void fetch('./party', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...credentials(active), type: 'leave' }), keepalive: true,
         }).catch(() => {});
       }
-      nakaLaunch.notify('leave');
+      showLaunchMessage('Returning to the Naka Lite lobby…');
       return;
     }
     if (!session) return;

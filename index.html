@@ -40,7 +40,19 @@
       <h1 id="summary-title"></h1>
       <p id="summary-score"></p>
       <p id="summary-total"></p>
-      <ol id="party-results" class="party-results" hidden></ol>
+      <dl id="match-stats" class="match-stats" hidden>
+        <div><dt>Your score</dt><dd id="result-your-score"></dd></div>
+        <div><dt>Personal best</dt><dd id="result-best"></dd></div>
+      </dl>
+      <div id="party-results" class="party-results" hidden>
+        <table aria-label="Final standings">
+          <thead>
+            <tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th></tr>
+          </thead>
+          <tbody id="result-rows"></tbody>
+        </table>
+      </div>
+      <button id="result-back" type="button" hidden>Back to lobby</button>
     </section>
     <aside id="rivals" class="rivals" aria-label="Other players" hidden>
       <p id="party-connection" role="status" hidden>Reconnecting…</p>

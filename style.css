@@ -144,6 +144,33 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 }
 .summary h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 40px); }
 .summary p { margin: 5px 0; color: #20535b; }
+.summary.match-results {
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.8vh, 16px);
+  width: min(92%, 500px);
+  max-height: calc(100% - 28px);
+  padding: clamp(12px, 2.8vh, 24px) clamp(12px, 3vw, 24px);
+}
+.match-results h1 { margin: 0; font-size: clamp(24px, 3.6vw, 34px); }
+.match-results #summary-score, .match-results #summary-total { display: none; }
+.match-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.match-stats div { padding: 7px 6px; background: #e4f3f1; border-radius: 12px; }
+.match-stats div:first-child { background: #c8faf1; }
+.match-stats dt { font-size: clamp(11px, 1.6vw, 13px); color: #20535b; }
+.match-stats dd { margin: 2px 0 0; font-size: clamp(20px, 3.3vw, 27px); font-variant-numeric: tabular-nums; line-height: 1.05; }
+#result-back {
+  min-height: 44px;
+  font-size: clamp(17px, 3vw, 22px);
+  letter-spacing: 0;
+}
 
 @media (max-width: 540px) {
   .hud { gap: 7px; }
@@ -258,13 +285,41 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 .rivals[data-count="4"] .rival-building { max-height: clamp(28px, calc((100dvh - 390px) / 4), 75px); }
 .rivals[data-count="5"] .rival-building { max-height: clamp(24px, calc((100dvh - 450px) / 5), 68px); }
 .party-results {
-  list-style: none;
-  max-height: 34dvh;
+  min-height: 0;
   overflow: auto;
-  padding: 0;
-  margin: 10px 0 0;
+  border: 1px solid #cbdedb;
+  border-radius: 14px;
+  background: #fff;
 }
-.party-results li { padding: 4px 5px; border-top: 1px solid #d7ece9; overflow-wrap: anywhere; }
+.party-results table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-variant-numeric: tabular-nums; }
+.party-results :is(th, td) { padding: 7px clamp(7px, 2vw, 14px); }
+.party-results thead th { position: sticky; top: 0; background: #e8f3f1; color: #214e54; font-size: 12px; }
+.party-results :is(th, td):first-child { width: 1%; text-align: center; }
+.party-results :is(th, td):last-child { width: 1%; text-align: right; }
+.party-results tbody :is(th, td) { border-top: 1px solid #e0eeeb; font-size: clamp(13px, 2vw, 16px); }
+.party-results tbody th { overflow-wrap: anywhere; }
+.party-results tbody td:last-child { font-size: clamp(15px, 2.3vw, 19px); }
+.party-results .is-you > * { background: #d5faf2; }
+.rank-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 25px;
+  min-height: 25px;
+  border-radius: 7px;
+  background: #eef3f4;
+  font-size: 13px;
+}
+.is-first .rank-badge { background: #ffe28b; color: #503302; }
+.result-status {
+  display: inline-block;
+  margin-inline-start: 3px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: #eef3f4;
+  color: #30505a;
+  font-size: 10px;
+}
+.is-you .result-status { background: #b3ebdf; color: #124746; }
 
 .with-rivals { --rival-width: clamp(160px, 20vw, 250px); }
 @media (min-width: 761px) {
