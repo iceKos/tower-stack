@@ -31,6 +31,8 @@ const summaryTotal = document.querySelector('#summary-total');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const partyResults = document.querySelector('#party-results');
 const resultBack = document.querySelector('#result-back');
+const resultExit = document.querySelector('#result-exit');
+const resultExitStatus = document.querySelector('#result-exit-status');
 const matchStats = document.querySelector('#match-stats');
 const resultYourScore = document.querySelector('#result-your-score');
 const resultBest = document.querySelector('#result-best');
@@ -103,7 +105,8 @@ function setPhase(next, buttonText, instructions = '') {
   action.setAttribute('aria-disabled', String(['dropping', 'drop-request', 'room', 'countdown', 'party-wait'].includes(next)));
   const matchResults = next === 'party-results';
   action.hidden = matchResults;
-  resultBack.hidden = !matchResults;
+  resultExit.hidden = !matchResults;
+  if (!matchResults) resultExitStatus.textContent = '';
   matchStats.hidden = !matchResults;
   summary.classList.toggle('match-results', matchResults);
   gameSurface.classList.toggle('solo-playing', !partyRoom && ['moving', 'dropping'].includes(next));
@@ -675,9 +678,14 @@ function frame(now) {
 }
 
 action.addEventListener('click', pressAction);
-resultBack.addEventListener('click', () => party.leave());
+resultBack.addEventListener('click', () => {
+  if (nakaLaunch) {
+    resultExitStatus.textContent = 'Opening NAKA Lite results… If this screen stays open, select See results in the NAKA Lite sidebar.';
+  }
+  party.leave();
+});
 document.addEventListener('keydown', (event) => {
-  if (!resultBack.hidden) return;
+  if (!resultExit.hidden) return;
   if (event.code !== 'Space' && event.key !== 'Enter') return;
   if (event.target !== action && event.target.closest?.('button, input, dialog')) return;
   if (document.querySelector('#party-dialog').open) return;
