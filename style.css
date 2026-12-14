@@ -115,10 +115,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 
 .feedback {
   position: absolute;
-  top: 25%;
+  top: 18%;
   left: 50%;
   margin: 0;
-  transform: translateX(-50%);
+  translate: -50% 0;
   padding: .18em .55em;
   border-radius: 999px;
   background: #fff1a2;
@@ -391,7 +391,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
   background:linear-gradient(#83ffde,#12d7c7); box-shadow:inset 0 4px #ddfff5,0 5px #0a939a,0 8px #112d4b,0 13px 17px #06173560;
 }
 .party-shortcut { bottom:max(24px,env(safe-area-inset-bottom)); }
-.feedback { top:18%; transform:translateX(-50%) rotate(-3deg); border:2px solid #fff6be;
+.feedback { border:2px solid #fff6be;
   color:#142e50; background:linear-gradient(#fffaab,#ffc83e); font-size:clamp(16px,2.4vw,30px); }
 #postcard { display:block; width:100%; border-radius:14px; margin:12px auto; border:2px solid #102948; }
 .summary, .party-dialog { background:#fffdf4; border:4px solid var(--navy,#142e50); box-shadow:0 7px #142e50,0 14px 50px #05183070; }
