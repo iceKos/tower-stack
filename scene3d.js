@@ -6,7 +6,7 @@ const scenes = {
   night: { sun: 0x97c4ff, sky: 0xb8b3ff, ground: 0x382d73, daylight: 1.7, ambient: 1.7, glow: 0.33 },
 };
 
-export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, baseWidth, dropDistance, effectMs }) {
+export function createTowerScene(canvas, { facade, lobbyArt, floorHeight, baseWidth, dropDistance, effectMs }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -52,10 +52,20 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
     else image.addEventListener('load', upload, { once: true });
     return texture;
   }
-  const floorFront = new THREE.MeshStandardMaterial({
-    map: textureFor(floorArt), transparent: true, alphaTest: 0.32, roughness: 0.8, color: 0xeeeeee,
-    emissive: 0x689bd5,
-  });
+  const fronts = new Map();
+  function floorMaterial(site, level) {
+    const sheet = facade(site, level);
+    if (!fronts.has(sheet)) {
+      const map = new THREE.CanvasTexture(sheet);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const material = new THREE.MeshStandardMaterial({
+        map, roughness: 0.38, emissiveMap: map, emissive: 0xffffff,
+        emissiveIntensity: site === 'night' ? 0.85 : 0.13,
+      });
+      fronts.set(sheet, material);
+    }
+    return fronts.get(sheet);
+  }
   const lobbyFront = new THREE.MeshStandardMaterial({
     map: textureFor(lobbyArt), transparent: true, alphaTest: 0.32, roughness: 0.8, color: 0xeeeeee,
     emissive: 0x80a5d7,
@@ -124,6 +134,8 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
   entrance.position.set(0, (floorHeight - 12) / 2, depth / 2 + 0.4);
   foundation.add(entrance);
 
+  const balconyPaint = new THREE.MeshStandardMaterial({ color: 0xfff4cf });
+  const leaves = new THREE.MeshStandardMaterial({ color: 0x58be59, flatShading: true });
   function makeFloor() {
     const model = new THREE.Group();
     scene.add(model);
@@ -136,13 +148,29 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
         sides.push({ side, mesh: block(model, edgeFrame, 0, floorHeight / 2, n * 13, 1.7, floorHeight - 8, 1.65) });
       }
     }
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(1, floorHeight), floorFront);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1, floorHeight), floorMaterial("city", 1));
     face.position.set(0, floorHeight / 2, depth / 2 + 0.2);
     model.add(face);
-    return { model, body, roof, sill, sides, face };
+    const terrace = new THREE.Group();
+    model.add(terrace);
+    block(terrace, balconyPaint, 0, 5, 46, 39, 4, 13);
+    block(terrace, edgeFrame, 0, 14, 52, 39, 1.4, 1.6);
+    for (const dx of [-18,0,18]) block(terrace, edgeFrame, dx, 10, 52, 1, 9, 1);
+    for (const dx of [-12,-6,3,11]) {
+      const shrub = new THREE.Mesh(sphere, leaves);
+      shrub.position.set(dx, 12, 46);
+      shrub.scale.set(6, dx === -6 ? 9 : 6, 5);
+      terrace.add(shrub);
+    }
+    return { model, body, roof, sill, sides, face, terrace };
   }
 
-  function fitFloor(view, story, y) {
+  function fitFloor(view, story, y, level) {
+    view.face.material = floorMaterial(selectedSite, level);
+    const bay = level % 6;
+    const offset = 23.5 + bay * 43 - story.artLeft;
+    view.terrace.visible = selectedSite !== 'night' && offset >= 20 && offset <= story.width - 20;
+    view.terrace.position.x = offset - story.width / 2;
     const width = story.width;
     view.model.position.set(story.x + width / 2, y, 0);
     if (view.width === width && view.artLeft === story.artLeft) return;
@@ -189,9 +217,31 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
   block(beam, darkGlass, mastX + 1, -26, mastZ + 36, 31, 16, 2);
   block(beam, stone, -328, -12, mastZ, 31, 29, 29, true);
   block(beam, stone, -308, -12, mastZ, 12, 23, 29);
+  const stripe = new THREE.MeshStandardMaterial({ color: 0x253349 });
+  const ivory = new THREE.MeshStandardMaterial({ color: 0xfff4d4 });
+  const safety = new THREE.MeshStandardMaterial({ color: 0xff5324 });
+  const windowPaint = new THREE.MeshStandardMaterial({ color: 0x38b6df, roughness: .22 });
+  const beacon = new THREE.MeshBasicMaterial({ color: 0xff3f2e });
+  block(beam, stripe, mastX, -41, 0, 53, 5, 40);
+  block(beam, steel, mastX, -10, 0, 52, 5, 42);
+  block(beam, windowPaint, mastX, -24, 3, 35, 16, 3);
+  for (const off of [-14, 7]) block(beam, stripe, mastX + off, -24, 5, 2, 17, 2);
+  for (let i=0;i<5;i++) {
+    block(beam, stripe, mastX - 16 + i*8, -36, 4, 4, 6, 2).rotation.z = -.42;
+    block(beam, i%2 ? ivory : safety, 262+i*10, 1, mastZ+14, 10, 19, 3);
+  }
+  for(const [x,y] of [[mastX,58],[303,15],[-329,15]]) {
+    block(beam, stripe, x, y, mastZ, 7, 5, 7);
+    block(beam, beacon, x, y+6, mastZ, 6, 8, 6);
+  }
+  for(let i=0;i<9;i++) block(beam, steel, -217+i*55, 16, mastZ+10, 2, 15, 2);
+  block(beam, steel, 3, 23, mastZ+10, 442, 2, 2);
   batchCraneParts(beam);
   const trolley = block(beam, steel, 0, -13, mastZ + 13, 25, 11, 35);
   const hook = block(scene, steel, 0, 0, 0, 14, 10, 10);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(.47,.15,6,16), stripe);
+  wheel.position.z = .58;
+  hook.add(wheel);
   const cables = Array.from({ length: 3 }, () => block(scene, cableMaterial, 0, 0, 0, 1, 1, 1));
   const crew = new THREE.Group();
   scene.add(crew);
@@ -211,6 +261,83 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
     return bay;
   }
 
+  // Equipment and crew live outside the playable stack.
+  const yard = new THREE.Group();
+  scene.add(yard);
+  const wheelPaint = new THREE.MeshStandardMaterial({ color: 0x243247 });
+  const truck = new THREE.Group();
+  yard.add(truck);
+  truck.position.set(377, 0, 30);
+  block(truck, stripe, 0, 16, 0, 124, 12, 47, true);
+  block(truck, steel, -39, 36, 0, 44, 37, 43, true);
+  block(truck, darkGlass, -42, 43, 22, 30, 16, 3);
+  block(truck, ivory, -42, 56, 0, 42, 4, 46);
+  block(truck, safety, 26, 37, 0, 82, 30, 49, true);
+  for(let i=0;i<5;i++) block(truck, steel, -9+i*17, 38, 26, 4, 30, 3);
+  block(truck, steel, 26, 53, 0, 85, 4, 53);
+  for(const x of [-42, 22, 49]) {
+    for(const [r,paint,z] of [[13,wheelPaint,20],[6,stone,26]]) {
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(r,r,9,16),paint);
+      tire.rotation.x = Math.PI/2;
+      tire.position.set(x,10,z);
+      truck.add(tire);
+    }
+  }
+  const digger = new THREE.Group();
+  yard.add(digger);
+  digger.position.set(-398,0,26);
+  block(digger,stripe,0,7,0,88,19,41,true);
+  block(digger,steel,0,25,0,82,19,46,true);
+  block(digger,darkGlass,-15,50,0,32,37,36);
+  block(digger,steel,-15,70,0,41,6,40);
+  for (let i=0;i<7;i++) block(digger,stone,-36+i*12,7,21,7,11,2);
+  rod(digger,steel,[24,30,0],[64,98,0],12);
+  rod(digger,beamTrim,[64,98,0],[92,40,0],9);
+  rod(digger,stone,[20,34,7],[49,95,7],4);
+  block(digger,stripe,92,35,0,25,17,28).rotation.z=-.42;
+  batchCraneParts(digger);
+  for(const x of [-213,222,264]) {
+    const worker = new THREE.Group();
+    yard.add(worker);
+    worker.position.set(x, 0, 67);
+    block(worker, stripe, 0, 6, 0, 10, 16, 8);
+    block(worker, safety, 0, 18, 0, 15, 15, 10);
+    block(worker, ivory, 0, 18, 0, 16, 3, 11);
+    block(worker, beamTrim, 0, 31, 0, 11, 12, 10);
+    block(worker, steel, 0, 37, 0, 15, 7, 14);
+    block(worker, steel, 0, 34, 2, 19, 3, 16);
+    batchCraneParts(worker);
+  }
+  const trees = [];
+  for(const side of [-1,1]) {
+    const tree = new THREE.Group();
+    yard.add(tree);
+    trees.push(tree);
+    tree.position.set(side * 509, 0, -45);
+    block(tree,beamTrim,0,39,0,13,86,14,true);
+    for(const [x,y,r] of [[-23,78,34],[22,86,39],[0,115,41]]) {
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(r),leaves);
+      crown.position.set(x,y,0); crown.castShadow=true; tree.add(crown);
+    }
+    block(foundation, concrete,side*147,6,60,42,12,18,true);
+    for(let i=0;i<4;i++) {
+      const bush = new THREE.Mesh(sphere,leaves);
+      bush.scale.set(9,10+i%2*5,9);
+      bush.position.set(side*147+i*10-15,15,60);
+      foundation.add(bush);
+    }
+  }
+  const doors = [-1,1].map(side => block(foundation,windowPaint,side*11,16,42,20,32,2));
+  block(foundation, stripe,0,34,47,63,4,18,true);
+  const fountain = new THREE.Group();
+  yard.add(fountain);
+  fountain.position.set(299,0,92);
+  for (const [r,h,paint] of [[27,9,ivory],[23,11,windowPaint]]) {
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20),paint);
+    basin.position.y=h/2;
+    fountain.add(basin);
+  }
+  const jets = [-1,0,1].map(i=>block(fountain,windowPaint,i*8,17,0,3,17,3));
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
   function cable(mesh, a, b, size) {
@@ -270,6 +397,7 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
   function render(frame) {
     const { width, height, scale, lift, baseline, site, stories, moving, fallingProgress, activeCargo,
       showGuide, scraps, effect, reduced, now } = frame;
+    const { squash, debrisMs } = frame;
     const pixelRatio = Math.min(devicePixelRatio || 1, 1.5);
     if (width !== prevW || height !== prevH || pixelRatio !== prevRatio) {
       if (pixelRatio !== prevRatio) renderer.setPixelRatio(pixelRatio);
@@ -284,7 +412,8 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
       ambient.color.setHex(mood.sky);
       ambient.groundColor.setHex(mood.ground);
       ambient.intensity = mood.ambient;
-      floorFront.emissiveIntensity = mood.glow;
+      concrete.color.setHex(site === 'night' ? 0x6347a4 : site === 'harbor' ? 0xffbd84 : 0xffefd7);
+      edgeFrame.color.setHex(site === 'night' ? 0x58eaff : site === 'harbor' ? 0x84463e : 0x218377);
       lobbyFront.emissiveIntensity = mood.glow;
     }
 
@@ -301,6 +430,13 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
     camera.position.set(204, focusY + 150, 1360);
     camera.lookAt(0, focusY, 0);
 
+    const seconds = reduced ? 0 : now/1000;
+    beacon.color.setHex(Math.sin(seconds*5) > 0 ? 0xff3024 : 0xffae39);
+    yard.visible = lift < 190;
+    const sway = Math.sin(seconds * 1.7) * .018;
+    for (const tree of trees) tree.rotation.z = sway;
+    doors.forEach((door,i) => { door.position.x = (i ? 1 : -1)*(11+Math.max(0,Math.sin(seconds))*16); });
+    jets.forEach((jet,i) => { jet.scale.y = 15 + 7*Math.sin(seconds*3+i) + (i===1?9:0); });
     foundation.visible = lift < 140;
     ground.visible = lift < 130;
     sun.castShadow = ground.visible;
@@ -310,12 +446,16 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
     for (let i = 0; i < Math.max(visible, placed.length); i++) {
       const view = placed[i] ?? (placed[i] = makeFloor());
       view.model.visible = i < visible;
-      if (i < visible) fitFloor(view, stories[visibleFrom + i], (visibleFrom + i) * floorHeight);
+      if (i < visible) {
+        const level = visibleFrom + i;
+        fitFloor(view, stories[level], level * floorHeight, level);
+        view.model.scale.y = i === visible - 1 ? squash : 1;
+      }
     }
 
     const bottom = moving.y + dropDistance - dropDistance * fallingProgress ** 2;
     cargo.model.visible = activeCargo;
-    if (activeCargo) fitFloor(cargo, moving, bottom);
+    if (activeCargo) fitFloor(cargo, moving, bottom, stories.length);
     const mastTop = Math.max(455, moving.y + dropDistance + floorHeight + 80);
     beam.position.y = mastTop;
     const mastBottom = Math.max(20, Math.floor((lift - 120) / 26) * 26);
@@ -331,6 +471,8 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
 
     const trolleyX = moving.x + moving.width / 2;
     trolley.position.x = trolleyX;
+    hook.rotation.z = reduced ? 0 : .045 * Math.sin(seconds * 3);
+    wheel.rotation.z = trolleyX / 20;
     const suspended = activeCargo && fallingProgress === 0;
     hook.visible = suspended;
     cables.forEach(mesh => { mesh.visible = suspended; });
@@ -344,6 +486,7 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
     }
 
     guides.visible = showGuide;
+    guides.material.color.setHex(Math.abs(moving.x - moving.center) <= 8 ? 0xffdf45 : 0xffffff);
     if (showGuide) {
       const center = moving.center + moving.width / 2;
       const lane = moving.y + dropDistance + floorHeight * 0.42;
@@ -364,8 +507,8 @@ export function createTowerScene(canvas, { floorArt, lobbyArt, floorHeight, base
       const piece = scraps[i];
       view.model.visible = Boolean(piece);
       if (!piece) continue;
-      const t = (now - piece.started) / 760;
-      fitFloor(view, piece, piece.y - 570 * t ** 2);
+      const t = (now - piece.started) / debrisMs;
+      fitFloor(view, piece, piece.y - 570 * t ** 2, piece.y / floorHeight);
       view.model.position.x += piece.direction * 85 * t;
       view.model.rotation.z = reduced ? 0 : -piece.direction * t;
       view.model.rotation.y = reduced ? 0 : piece.direction * t * 0.75;

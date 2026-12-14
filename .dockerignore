@@ -8,3 +8,5 @@ docs
 *.zip
 .naka-pending*
 .DS_Store
+
+output/playwright

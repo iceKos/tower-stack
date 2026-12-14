@@ -24,6 +24,7 @@ const files = new Map([
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/game.js', ['game.js', 'text/javascript; charset=utf-8']],
+  ['/studio.js', ['studio.js', 'text/javascript; charset=utf-8']],
   ['/naka-client.js', ['naka-client.js', 'text/javascript; charset=utf-8']],
   ['/stack-rules.cjs', ['stack-rules.cjs', 'text/javascript; charset=utf-8']],
   ['/scene3d.js', ['scene3d.js', 'text/javascript; charset=utf-8']],

@@ -1,6 +1,6 @@
 'use strict';
 
-function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
+function createTowerParty(onRoom, primeAudio, lobbyArt) {
   const dialog = document.querySelector('#party-dialog');
   const form = document.querySelector('#party-form');
   const resumeList = document.querySelector('#party-resume');
@@ -116,7 +116,7 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
     ctx.fillRect(origin - 22, ground - 1, baseWidth + 44, 6);
     const hasLobby = card.floors < stories.length && lobbyArt.naturalWidth > 0;
     if (hasLobby) ctx.drawImage(lobbyArt, origin - 19, ground - floorHeight, baseWidth + 38, floorHeight + 5);
-    if (!floorArt.naturalWidth) return;
+
 
     ctx.filter = tint;
     for (const [index, [left, right]] of stories.entries()) {
@@ -126,14 +126,18 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
       const y = ground - (index + 1) * floorHeight;
       const newest = index === stories.length - 1;
       const offset = newest ? Math.min(24, (1 - drop ** 2) * 24, y - 1) : 0;
-      ctx.drawImage(floorArt, left * floorArt.naturalWidth / 1000, 0,
-        span * floorArt.naturalWidth / 1000, floorArt.naturalHeight,
+      const site = ['city','harbor','night'][card.round - 1] ?? 'city';
+      const sheet = towerStudio.facade(site, card.floors - stories.length + 1 + index);
+      ctx.drawImage(sheet, (stories[index][2] ?? left) * sheet.width / 1000, 0,
+        span * sheet.width / 1000, sheet.height,
         x, y - offset, Math.max(1, span * baseWidth / 1000), floorHeight + 0.5);
     }
     ctx.filter = 'none';
   }
 
   function renderRivals() {
+    const points = player => player.total + (room.phase === 'round' ? player.floors + (player.bonus ?? 0) : 0);
+    const ranking = room.players.filter(p => !p.left).sort((a,b) => points(b) - points(a));
     const opponents = room.players.filter(player => player.seat !== session.seat);
     const seats = new Set(opponents.map(player => player.seat));
     for (const [seat, card] of cards) {
@@ -167,6 +171,9 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
         card = { row, note, count, canvas, context: canvas.getContext('2d'), tint: `hue-rotate(${hues[player.seat]}deg)` };
         cards.set(player.seat, card);
       }
+      const rank = player.left ? '—' : '#' + (1 + ranking.findIndex(p => points(p) === points(player)));
+      card.row.style.order = player.left ? 99 : ranking.indexOf(player);
+      card.row.querySelector('.rival-name').textContent = rank + ' ' + player.name;
       const displayed = room.phase === 'finished' ? player.total : player.floors;
       const note = player.left ? 'Left' : !player.online ? 'Offline' : room.phase === 'finished' ? 'Total points' : player.done ? 'Finished' : 'Floors';
       if (card.count.textContent !== String(displayed)) card.count.textContent = displayed;
@@ -194,7 +201,6 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
   function paintLoadedArt() {
     for (const card of cards.values()) paintBuilding(card);
   }
-  floorArt.addEventListener('load', paintLoadedArt);
   lobbyArt.addEventListener('load', paintLoadedArt);
 
   function render() {
@@ -290,10 +296,11 @@ function createTowerParty(onRoom, primeAudio, floorArt, lobbyArt) {
       player.floors = floors;
       player.done = done;
       if (story) {
+        Object.assign(player, stackRules.advanceCombo(player, stackRules.isFullWidth(player.stories.at(-1), story)));
         player.stories.push(story);
         if (player.stories.length > stackRules.visibleStories) player.stories.shift();
       }
-      if (seat !== active.seat) renderRivals();
+      renderRivals();
     });
     events.addEventListener('replaced', () => {
       if (session !== active || stream !== events) return;

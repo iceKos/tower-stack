@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check naka-server.mjs && node --check naka-client.js && node --check stack-rules.cjs && node --check party.js && node --check game.js && node --check scene3d.js",
+    "check": "node --check server.mjs && node --check naka-server.mjs && node --check naka-client.js && node --check stack-rules.cjs && node --check party.js && node --check studio.js && node --check audio.js && node --check game.js && node --check scene3d.js",
     "test": "node --test"
   },
   "dependencies": {

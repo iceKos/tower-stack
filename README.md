@@ -11,9 +11,9 @@ npm start
 
 The main tower, crane, and effects render in 3D with Three.js. The game uses its Canvas 2D renderer if WebGL is unavailable. Opening `index.html` directly runs the solo game in 2D.
 
-Press **Start**, then press **Drop**, **Space**, or **Enter** when the sliding floor lines up with the tower. The floor keeps only the portion that overlaps the story below it. A near-perfect drop keeps the whole floor. A miss or the timer ends the round. Play three rounds and add up the floors you placed. Your best match total is saved in the browser when storage is available.
+Press **Start**, then press **Drop**, **Space**, or **Enter** when the sliding floor lines up with the tower. The floor keeps only the portion that overlaps the story below it. A near-perfect drop keeps the whole floor. A miss or the timer ends the round. Each consecutive perfect placement from the second onward earns one bonus point. The match adds floors and bonuses across three rounds. Your best match total is saved in the browser when storage is available.
 
-Each match moves from the daytime city site to a sunset harbor, then to a riverside skyline at night. Solo and party matches use the same scene order.
+Solo and party matches visit Garden City, Sunset Marina and Neon Skyline in order. Each floor adds four display metres. Balloons appear on floor 11, a plane on 21 and a moon on 41. Combo effects change at 3, 5 and 10 perfect placements. The height and effects are cosmetic. Reduced motion disables screen effects and automatic zoom. Rival cards rank active builders by total points including the current round, and show the number of floors placed in that round.
 
 The music and sound effects start with the first round. Use the speaker button to mute both. The preference is saved in the browser when storage is available.
 

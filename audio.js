@@ -97,6 +97,59 @@ function createTowerAudio(button) {
     return resumeRequest;
   }
 
+  let noiseBuffer;
+  let wind, motor;
+  function noise(hz, level, duration = 0, delay = 0) {
+    if (!noiseBuffer) {
+      noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = context.createBufferSource();
+    source.buffer = noiseBuffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = hz;
+    const gain = context.createGain();
+    gain.gain.value = level;
+    source.connect(filter).connect(gain).connect(effects);
+    const t = context.currentTime + delay;
+    source.loop = !duration;
+    source.start(t);
+    if (duration) {
+      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+      source.stop(t + duration);
+    }
+    return { source, gain: gain.gain, frequency: filter.frequency };
+  }
+  function stopEnvironment() {
+    if (!motor) return;
+    const now = context.currentTime;
+    for (const voice of [motor, wind]) {
+      voice.gain.setTargetAtTime(0, now, .035);
+      voice.source.stop(now + .18);
+    }
+    motor = wind = null;
+  }
+  let nextMix = 0;
+  function environment(site, moving, height, cycle) {
+    if (!context || muted || document.hidden || context.state !== 'running') return;
+    const t = context.currentTime;
+    if (moving && t < nextMix) return;
+    nextMix = t + .055;
+    if (!moving) return stopEnvironment();
+    if (!motor) {
+      motor = noise(330,0);
+      wind = noise(650,0);
+    }
+    const speed = Math.min(1,Math.abs(Math.sin(cycle*Math.PI))*5);
+    motor.frequency.setTargetAtTime(210+speed*215+height*3,t,.08);
+    motor.gain.setTargetAtTime(.071*speed,t,.04);
+    const swell = site === 'harbor' ? .055*(1+Math.sin(t*1.7)) : .022;
+    wind.frequency.setTargetAtTime(site === 'harbor' ? 1200 : site === 'night' ? 390 : 740,t,.15);
+    wind.gain.setTargetAtTime(swell + .001*Math.min(height,45),t,.12);
+  }
+
   function start() {
     sessionStarted = true;
     void unlock().then(running => {
@@ -112,6 +165,7 @@ function createTowerAudio(button) {
     updateButton();
     setOutput();
     if (muted) {
+      stopEnvironment();
       clearInterval(scheduler);
       scheduler = undefined;
     } else if (sessionStarted) {
@@ -119,6 +173,7 @@ function createTowerAudio(button) {
     }
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopEnvironment();
     setOutput();
     if (context && sessionStarted) queueMusic();
   });
@@ -126,20 +181,31 @@ function createTowerAudio(button) {
 
   return {
     prime: () => { void unlock(); },
-    start,
-    play(cue) {
+    start, environment,
+    play(cue, width = 1, streak = 0) {
       if (!context || context.state !== 'running' || muted || document.hidden) return;
       const t = context.currentTime + 0.005;
       if (cue === 'drop') {
+        noise(3200,.21,.09);
+        noise(920,.13,.19,.035);
         tone(effects, 'triangle', 335, 105, t, 0.18, 0.105);
       } else if (cue === 'land' || cue === 'perfect') {
-        tone(effects, 'sine', 142, 56, t, 0.13, 0.23);
+        tone(effects, 'sine', 158 - width*32, 48, t, .13 + width*.1, .12 + width*.2);
+        noise(520, .19 + width*.12, .23);
+        if (cue === 'land') {
+          for (let i=0;i<5;i++) noise(1500+Math.random()*3100,.09,.09,.035+i*.038);
+        } else if (streak >= 3) {
+          for (let i=0;i<Math.min(24,streak*3);i++) noise(1200+Math.random()*1600,.095,.15,.12+i*.023);
+          if (streak >= 10) noise(270,.35,.55,.16);
+        }
         tone(effects, 'triangle', 450, 220, t + 0.01, 0.07, 0.10);
         if (cue === 'perfect') {
           tone(effects, 'sine', 784, 784, t + 0.035, 0.19, 0.15);
           tone(effects, 'triangle', 1047, 1047, t + 0.095, 0.26, 0.115);
         }
       } else if (cue === 'miss') {
+        noise(710,.31,.64);
+        noise(240,.46,.65,.38);
         tone(effects, 'triangle', 285, 82, t, 0.27, 0.19);
         tone(effects, 'sine', 114, 45, t + 0.12, 0.24, 0.21);
       } else if (cue === 'tick') {

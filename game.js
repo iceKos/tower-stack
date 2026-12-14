@@ -5,9 +5,9 @@ const { roundCount: ROUND_COUNT, roundMs: ROUND_MS, floorHeight: FLOOR_HEIGHT,
 const PERFECT_EFFECT_MS = 760;
 const DROP_DISTANCE = 132;
 const SITES = [
-  { id: 'city', name: 'City Site', file: 'city.jpg', sky: '#4accfe' },
-  { id: 'harbor', name: 'Sunset Harbor', file: 'harbor.jpg', sky: '#f0a8b4' },
-  { id: 'night', name: 'Night Skyline', file: 'night.jpg', sky: '#080755' },
+  { id: 'city', name: 'Garden City', file: 'city.jpg', sky: '#4accfe' },
+  { id: 'harbor', name: 'Sunset Marina', file: 'harbor.jpg', sky: '#f0a8b4' },
+  { id: 'night', name: 'Neon Skyline', file: 'night.jpg', sky: '#080755' },
 ].map(site => ({ ...site, image: new Image() }));
 
 const gameSurface = document.querySelector('.game');
@@ -24,6 +24,12 @@ const matchTotalLabel = document.querySelector('#match-total');
 const bestLabel = document.querySelector('#best');
 const feedback = document.querySelector('#feedback');
 const audio = createTowerAudio(document.querySelector('#sound'));
+const altitude = document.querySelector('#altitude');
+const streak = document.querySelector('#streak');
+const chain = document.querySelector('#chain');
+const postcard = document.querySelector('#postcard');
+const particles = document.querySelector('#particles');
+const fx = particles.getContext('2d');
 const summary = document.querySelector('#summary');
 const summaryTitle = document.querySelector('#summary-title');
 const summaryScore = document.querySelector('#summary-score');
@@ -49,6 +55,10 @@ let motion;
 let falling;
 let scraps = [];
 let perfectEffect;
+let impact;
+let reveal;
+let skyFrame = -1;
+let lastFrame = 0;
 let camera = 0;
 let width = 0;
 let height = 0;
@@ -64,11 +74,9 @@ let sceneDirty = true;
 let backdropSite;
 let backdropCamera;
 
-const floorArt = new Image();
-floorArt.src = './assets/floor.webp';
 const lobbyArt = new Image();
 lobbyArt.src = './assets/lobby.webp';
-for (const image of [...SITES.map(site => site.image), floorArt, lobbyArt]) {
+for (const image of [...SITES.map(site => site.image), lobbyArt]) {
   image.addEventListener('load', () => { sceneDirty = true; });
 }
 
@@ -100,6 +108,10 @@ function recordBest(score) {
 function setPhase(next, buttonText, instructions = '') {
   if (next !== phase) sceneDirty = true;
   phase = next;
+  gameSurface.dataset.phase = next;
+  if (next === 'summary' || next === 'party-wait') {
+    towerStudio.postcard(postcard, activeSite, tower, lobbyArt);
+  }
   if (action.textContent !== buttonText) action.textContent = buttonText;
   hint.textContent = instructions;
   action.setAttribute('aria-disabled', String(['dropping', 'drop-request', 'room', 'countdown', 'party-wait'].includes(next)));
@@ -114,6 +126,12 @@ function setPhase(next, buttonText, instructions = '') {
 
 function updateFloors(count = tower.length - 1, matchTotal = total + count + combo.bonus) {
   floorsLabel.textContent = `YOU · ${count} ${count === 1 ? 'FLOOR' : 'FLOORS'}`;
+  altitude.textContent = (count * 4) + ' m';
+  streak.textContent = 'Combo ×' + combo.streak;
+  chain.style.setProperty('--fill', Math.min(100, combo.streak * 10) + '%');
+  if (count && !reduceMotion.matches) {
+    floorsLabel.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 240);
+  }
   matchTotalLabel.textContent = `MATCH TOTAL ${matchTotal}`;
 }
 
@@ -149,6 +167,8 @@ function prepareRound(now) {
   tower = [stackRules.foundation];
   combo = { streak: 0, bonus: 0 };
   camera = 0;
+  impact = reveal = null;
+  fx.clearRect(0, 0, particles.width, particles.height);
   scraps = [];
   falling = null;
   perfectEffect = null;
@@ -236,9 +256,12 @@ function settleFloor(now) {
   }
 
   tower.push(story);
-  audio.play(perfect ? 'perfect' : 'land');
+  impact = { started: now, x: story.x, width: story.width, y, streak: combo.streak, cut: x < top.x ? -1 : 1 };
+  audio.play(perfect ? 'perfect' : 'land', story.width / BASE_WIDTH, combo.streak);
   if (perfect) {
     feedback.textContent = combo.streak >= 2 ? `PERFECT ×${combo.streak} · +1 BONUS` : 'PERFECT!';
+    if (combo.streak >= 5) feedback.textContent = (combo.streak >= 10 ? 'SKY HIGH!' : 'AMAZING!') + ' ×' + combo.streak + ' · +1';
+    if (!reduceMotion.matches) feedback.animate([{ scale: '0.72', opacity: 0 }, { scale: '1.08', offset: .5 }, { scale: '1', opacity: 1 }], 230);
     perfectEffect = { x: top.x, y: -y - FLOOR_HEIGHT, width: top.width, started: now };
   } else {
     feedback.textContent = '';
@@ -269,6 +292,7 @@ function settleFloor(now) {
 
 function endRound(reason, cue = 'finish') {
   audio.play(cue);
+  reveal = { started: performance.now(), missed: cue === 'miss' };
   const count = tower.length - 1;
   if (partyRoom) {
     reportPartyFloor(true);
@@ -440,7 +464,7 @@ function updateParty(next, seat, recovery) {
   }
 }
 
-const party = createTowerParty(updateParty, () => audio.prime(), floorArt, lobbyArt);
+const party = createTowerParty(updateParty, () => audio.prime(), lobbyArt);
 
 function resize() {
   width = canvas.clientWidth;
@@ -448,6 +472,8 @@ function resize() {
   pixels = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(width * pixels);
   canvas.height = Math.round(height * pixels);
+  particles.width = canvas.width;
+  particles.height = canvas.height;
   sceneDirty = true;
 }
 
@@ -462,14 +488,21 @@ function drawBackdrop(ground, scale) {
   const imageHeight = image.naturalHeight * imageScale;
   const top = ground - imageHeight * 0.855 + camera * scale * 0.6;
   context.drawImage(image, (width - imageWidth) / 2, top, imageWidth, imageHeight);
+  if (top > 0) {
+    const fade = context.createLinearGradient(0, top, 0, top + 100);
+    fade.addColorStop(0, sky);
+    fade.addColorStop(1, sky + '00');
+    context.fillStyle = fade;
+    context.fillRect(0, top - 1, width, 102);
+  }
 }
 
-function drawStory(story, y, x = story.x) {
-  if (!floorArt.naturalWidth) return;
-  const artScale = floorArt.naturalWidth / BASE_WIDTH;
+function drawStory(story, y, x = story.x, level = tower.length) {
+  const sheet = towerStudio.facade(activeSite.id, level);
+  const artScale = sheet.width / BASE_WIDTH;
   const sourceX = story.artLeft * artScale;
-  const sourceWidth = Math.min(floorArt.naturalWidth - sourceX, story.width * artScale);
-  context.drawImage(floorArt, sourceX, 0, sourceWidth, floorArt.naturalHeight, x, y - FLOOR_HEIGHT - 2, story.width, FLOOR_HEIGHT + 3);
+  const sourceWidth = Math.min(sheet.width - sourceX, story.width * artScale);
+  context.drawImage(sheet, sourceX, 0, sourceWidth, sheet.height, x, y - FLOOR_HEIGHT - 2, story.width, FLOOR_HEIGHT + 3);
 }
 
 function drawFoundation(x, y, foundationWidth) {
@@ -574,17 +607,103 @@ function drawPerfectEffect(effect, now) {
   }
 }
 
+function drawImpact(now, ground, scale) {
+  if (!impact) return;
+  fx.setTransform(pixels, 0, 0, pixels, 0, 0);
+  fx.clearRect(0, 0, width, height);
+  const t = Math.min(1, (now - impact.started) / 760);
+  if (t >= 1 || reduceMotion.matches) {
+    impact = null;
+    return;
+  }
+  const { x, y, width: span, streak: combo } = impact;
+  fx.save();
+  fx.translate(width / 2 + (x + span / 2) * scale, ground + (camera - y) * scale);
+  fx.scale(scale, scale);
+  fx.globalAlpha = 1 - t;
+  if (combo) {
+    const edge = -span / 2 + t * span;
+    const sweep = fx.createLinearGradient(edge-42, 0, edge+42, 0);
+    sweep.addColorStop(0, '#fff0');
+    sweep.addColorStop(.5, '#fffc');
+    sweep.addColorStop(1, '#fff0');
+    fx.fillStyle = sweep;
+    fx.fillRect(-span/2, -FLOOR_HEIGHT, span, FLOOR_HEIGHT);
+    fx.fillStyle = '#fffbc0';
+    fx.shadowColor = '#ffb319';
+    fx.shadowBlur = 14;
+    fx.fillRect(-span / 2, -4, span, 7);
+    if (combo >= 3) {
+      fx.strokeStyle = combo >= 5 ? '#66fff3' : '#fff284';
+      fx.lineWidth = 4 * (1-t);
+      fx.beginPath();
+      fx.ellipse(0, 0, span / 2 + t*105, t*44 + 8, 0, 0, Math.PI*2);
+      fx.stroke();
+    }
+    fx.shadowBlur = 0;
+  }
+  for (let i=0; i<(combo>=5?42:20); i++) {
+    const side = i%2 ? 1 : -1;
+    const u = (i * .618) % 1;
+    fx.save();
+    fx.translate(side * (span/2 + t*(18+u*84)), -t*(30+u*94)+t*t*96);
+    fx.rotate(t*6+i);
+    if (combo || (side===impact.cut && i%3===0)) {
+      fx.fillStyle = combo ? ['#fffba8','#ffc03b','#ffffff','#5affed'][i%4] : '#8fbbcb';
+      fx.fillRect(-3,-5,6,10);
+    } else {
+      fx.globalAlpha *= .42;
+      fx.fillStyle = '#fff3d6';
+      fx.beginPath(); fx.arc(0,0,4+t*17,0,Math.PI*2); fx.fill();
+    }
+    fx.restore();
+  }
+  if (combo >= 5) {
+    const pulse = fx.createLinearGradient(0, 0, 0, 245);
+    pulse.addColorStop(0, '#5bffdf77');
+    pulse.addColorStop(1, '#50fff000');
+    fx.fillStyle = pulse;
+    fx.fillRect(-span / 2, 0, span, Math.min(245, y));
+  }
+  if (combo >= 10) {
+    for (const side of [-1,1]) {
+      fx.strokeStyle = side>0 ? '#ffd05a' : '#ff8eb7';
+      fx.lineWidth=4;
+      for(let i=0;i<20;i++) {
+        const a=i*Math.PI/10;
+        const cx=side*width*.32/scale;
+        fx.beginPath();
+        fx.moveTo(cx+Math.cos(a)*t*86,-132+Math.sin(a)*t*86);
+        fx.lineTo(cx+Math.cos(a)*t*112,-132+Math.sin(a)*t*112);
+        fx.stroke();
+      }
+    }
+  }
+  fx.restore();
+}
+
 function render(now) {
-  const scale = Math.min(height / 810, width / 650);
+  const reduced = reduceMotion.matches;
+  const dt = Math.min(80, now - lastFrame);
+  lastFrame = now;
+  const pullback = reveal && !reduced ? Math.min(1, Math.max(0, (now - reveal.started - 200) / 780)) : 0;
+  const zoom = 1 - (1 - (1 - pullback) ** 3) * (1 - Math.min(0.88, 510 / (tower.length * FLOOR_HEIGHT + 120)));
+  const scale = Math.min(height / 810, width / 650) * zoom;
   const ground = height * 0.855;
+  const rivalInset = partyRoom && gameSurface.clientWidth <= 760 && height > 590 ? 195 : 0;
   const peak = Math.max(510, tower.length * FLOOR_HEIGHT + DROP_DISTANCE + FLOOR_HEIGHT + 135);
-  const lift = Math.max(0, peak - (ground - height * 0.14) / scale);
-  const animating = phase === 'moving' || falling || scraps.length || perfectEffect;
+  const lift = Math.max(0, peak - (ground - Math.max(height * 0.14, rivalInset - 72 * scale)) / scale);
+  const ambient = !reduced && !document.hidden && (phase === 'ready' || phase === 'moving' || phase === 'dropping');
+  const refresh = ambient && now - skyFrame > 40;
+  const animating = phase === 'moving' || falling || scraps.length || perfectEffect || impact || refresh || (reveal && pullback < 1 && !reduced);
+  audio.environment(activeSite.id, phase === 'moving', tower.length - 1, motion.elapsed / motion.duration);
   if (!sceneDirty && camera === lift && !animating) return;
-  camera = reduceMotion.matches || Math.abs(lift - camera) < 0.05 ? lift : camera + (lift - camera) * 0.16;
-  if (!renderer3d || sceneDirty || backdropSite !== activeSite || backdropCamera !== camera) {
+  camera = reduceMotion.matches || Math.abs(lift - camera) < 0.05 ? lift : camera + (lift - camera) * (1 - Math.exp(-dt / 95));
+  if (refresh || !renderer3d || sceneDirty || backdropSite !== activeSite || backdropCamera !== camera) {
     context.setTransform(pixels, 0, 0, pixels, 0, 0);
     drawBackdrop(ground, scale);
+    skyFrame = now;
+    towerStudio.skyline(context, width, height, ground, scale, camera, activeSite.id, reduced ? 0 : now, tower.length - 1);
     backdropSite = activeSite;
     backdropCamera = camera;
   }
@@ -593,10 +712,14 @@ function render(now) {
   const cargo = falling ?? motion;
   const progress = falling ? Math.min(1, (now - falling.started) / DROP_MS) : 0;
   const activeCargo = ['ready', 'moving', 'dropping', 'drop-request', 'countdown'].includes(phase);
-  scraps = scraps.filter((piece) => now - piece.started < 760);
+  const debrisMs = reveal?.missed && !reduced ? 1250 : 760;
+  scraps = scraps.filter((piece) => now - piece.started < debrisMs);
+  const age = impact ? (now - impact.started) / 1000 : 1;
+  const squash = reduced || age >= .22 ? 1 : 1 - .125 * Math.sin(age / .22 * Math.PI * 2) * (1 - age/.22);
+  drawImpact(now, ground, scale);
   if (renderer3d) {
     renderer3d.render({
-      width, height, scale, lift: camera, baseline: ground, site: activeSite.id,
+      width, height, scale, squash, debrisMs, lift: camera, baseline: ground, site: activeSite.id,
       stories: tower, moving: cargo, fallingProgress: progress, activeCargo,
       showGuide: activeCargo && !falling, scraps, effect: perfectEffect,
       reduced: reduceMotion.matches, now,
@@ -613,20 +736,26 @@ function render(now) {
 
   drawCrane(craneY, cargo.x + cargo.width / 2, cargoBottom - FLOOR_HEIGHT, cargo.width, activeCargo && !falling);
   drawFoundation(tower[0].x, 0, tower[0].width);
-  tower.slice(1).forEach((story, index) => drawStory(story, -(index + 1) * FLOOR_HEIGHT));
+  tower.slice(1).forEach((story, index) => {
+    context.save();
+    context.translate(0, -(index + 1) * FLOOR_HEIGHT);
+    if (index === tower.length - 2) context.scale(1, squash);
+    drawStory(story, 0, story.x, index + 1);
+    context.restore();
+  });
   if (perfectEffect) drawPerfectEffect(perfectEffect, now);
   if (activeCargo) {
     if (!falling) drawGuide(top, cargo);
     drawStory(cargo, cargoBottom + DROP_DISTANCE * progress ** 2);
   }
   for (const piece of scraps) {
-    const t = (now - piece.started) / 760;
+    const t = (now - piece.started) / debrisMs;
     const y = -piece.y + 570 * t ** 2;
     context.save();
     context.globalAlpha = 1 - t;
     context.translate(piece.x + piece.width / 2 + piece.direction * 85 * t, y);
     if (!reduceMotion.matches) context.rotate(piece.direction * t);
-    drawStory(piece, 0, -piece.width / 2);
+    drawStory(piece, 0, -piece.width / 2, piece.y / FLOOR_HEIGHT);
     context.restore();
   }
   context.restore();
@@ -637,7 +766,7 @@ async function enable3d() {
   try {
     const { createTowerScene } = await import('./scene3d.js');
     renderer3d = createTowerScene(canvas3d, {
-      floorArt, lobbyArt, floorHeight: FLOOR_HEIGHT, baseWidth: BASE_WIDTH,
+      facade: towerStudio.facade, lobbyArt, floorHeight: FLOOR_HEIGHT, baseWidth: BASE_WIDTH,
       dropDistance: DROP_DISTANCE, effectMs: PERFECT_EFFECT_MS,
     });
     sceneDirty = true;
@@ -707,7 +836,7 @@ const rendererReady = enable3d();
 requestAnimationFrame(frame);
 if (nakaLaunch) {
   setPhase('room', 'WAITING');
-  const waitForArt = Promise.allSettled([activeSite.image, floorArt, lobbyArt]
+  const waitForArt = Promise.allSettled([activeSite.image, lobbyArt]
     .map(image => image.decode?.()));
   void Promise.race([Promise.all([rendererReady, waitForArt]), new Promise(resolve => setTimeout(resolve, 5000))])
     .then(() => {
