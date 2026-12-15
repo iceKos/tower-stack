@@ -36,13 +36,16 @@
         <div class="combo"><span id="streak">Combo ×0</span><i id="chain"></i></div>
       </div>
     </header>
-    <button id="sound" class="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 9h4l5-4v14l-5-4H3z"/>
-        <path class="sound-waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
-        <path class="sound-cross" d="m16 9 5 6m0-6-5 6"/>
-      </svg>
-    </button>
+    <div class="match-actions">
+      <button id="party-exit" class="party-shortcut" type="button" hidden>Leave room</button>
+      <button id="sound" class="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="sound-waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+          <path class="sound-cross" d="m16 9 5 6m0-6-5 6"/>
+        </svg>
+      </button>
+    </div>
     <p id="feedback" class="feedback" aria-hidden="true"></p>
     <section id="summary" class="summary" aria-labelledby="summary-title" tabindex="-1" hidden>
       <h1 id="summary-title"></h1>
@@ -75,7 +78,6 @@
       <button id="action" type="button" aria-describedby="hint">START</button>
     </div>
     <button id="party-open" class="party-shortcut" type="button" hidden>Play with friends</button>
-    <button id="party-exit" class="party-shortcut" type="button" hidden>Leave room</button>
   </main>
   <dialog id="party-dialog" class="party-dialog" aria-labelledby="party-title">
     <h1 id="party-title">Play with friends</h1>

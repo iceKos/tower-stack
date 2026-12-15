@@ -449,3 +449,40 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 @media (max-width:760px) and (max-height:699px) {
   .with-rivals .rival-building { display:none; }
 }
+
+.match-actions { display: contents; }
+@media (orientation: portrait) {
+  .with-rivals .match-actions {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+  }
+  .with-rivals .match-actions button {
+    position: static;
+    transform: none;
+    min-height: 44px;
+    max-width: none;
+  }
+  .with-rivals #party-exit { padding: 5px 8px; font-size: 12px; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .with-rivals { --hud-top: max(10px, env(safe-area-inset-top)); }
+  .with-rivals .hud { top: var(--hud-top); }
+  .with-rivals .match-scores { white-space: nowrap; }
+  .with-rivals .match-actions { top: calc(var(--hud-top) + 51px); right: 9px; }
+  .with-rivals #party-exit { font-size: 11px; padding-inline: 5px; }
+  .with-rivals .rivals { top: calc(var(--hud-top) + 101px); }
+  .with-rivals #sound { width: 44px; }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  .with-rivals #party-exit { width: 58px; padding: 3px; font-size: 11px; line-height: 1.15; }
+}
+@media (orientation: portrait) and (max-width: 365px) {
+  .with-rivals .match-scores, .with-rivals .match-scores .best { font-size: 8px; padding-inline: 3px; }
+  .with-rivals .floors { font-size: 9px; padding-inline: 4px; }
+  .with-rivals .match-actions { gap: 4px; }
+  .with-rivals #sound { width: 36px; min-height: 36px; }
+}
